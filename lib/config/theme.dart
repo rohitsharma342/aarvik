@@ -6,15 +6,18 @@ class AppTheme {
   static const Color primaryLight = Color(0xFF7ED957);
   static const Color primaryDark = Color(0xFF3A9100);
   static const Color secondaryColor = Color(0xFFFFB347);
-  static const Color accentPink = Color(0xFFFF6B9D);
   static const Color accentBlue = Color(0xFF5BC0EB);
   static const Color accentYellow = Color(0xFFFFE66D);
   static const Color accentPurple = Color(0xFFC77DFF);
+  static const Color accentTeal = Color(0xFF4ECDC4);
   static const Color backgroundColor = Color(0xFFF8FAF5);
   static const Color surfaceColor = Colors.white;
   static const Color textPrimary = Color(0xFF2D3436);
   static const Color textSecondary = Color(0xFF636E72);
   static const Color errorColor = Color(0xFFE74C3C);
+
+  @Deprecated('Use accentBlue instead. Pink color has been replaced with blue.')
+  static const Color accentPink = accentBlue;
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -146,8 +149,8 @@ class AppTheme {
 
   static List<Color> get categoryColors => [
     primaryColor,
-    accentPink,
     accentBlue,
+    accentTeal,
     accentYellow,
     accentPurple,
     secondaryColor,
