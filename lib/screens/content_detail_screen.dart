@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:share_plus/share_plus.dart';
 import '../config/theme.dart';
 import '../controllers/app_controller.dart';
 import '../controllers/audio_controller.dart';
@@ -28,12 +29,26 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
     });
   }
 
+  void _shareContent() {
+    final appController = Provider.of<AppController>(context, listen: false);
+    final language = appController.preferences.language;
+    final title = widget.item.getTitle(language);
+    final description = widget.item.getDescription(language);
+    
+    Share.share(
+      'Check out this amazing rhyme!\n\n$title\n\n$description',
+      subject: title,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appController = Provider.of<AppController>(context);
     final favController = Provider.of<FavoritesController>(context);
     final language = appController.preferences.language;
     final isFavorite = favController.isFavorite(widget.item.id);
+    final screenHeight = MediaQuery.of(context).size.height;
+    final isRhyme = widget.item.category == ContentCategory.rhymes;
 
     final categoryColors = {
       ContentCategory.rhymes: AppTheme.accentPink,
@@ -42,6 +57,8 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
       ContentCategory.knowledge: AppTheme.accentPurple,
     };
     final accentColor = categoryColors[widget.item.category] ?? AppTheme.primaryColor;
+
+    final imageHeight = isRhyme ? screenHeight * 0.45 : 250.0;
 
     return Scaffold(
       body: Container(
@@ -85,31 +102,63 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                         ),
                       ),
                     ),
-                    GestureDetector(
-                      onTap: () => favController.toggleFavorite(widget.item.id),
-                      child: Container(
-                        width: 45,
-                        height: 45,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
+                    Row(
+                      children: [
+                        GestureDetector(
+                          onTap: _shareContent,
+                          child: Container(
+                            width: 45,
+                            height: 45,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(15),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite ? Colors.red : AppTheme.textSecondary,
-                        ),
-                      ).animate(target: isFavorite ? 1 : 0).scale(
-                            begin: const Offset(1, 1),
-                            end: const Offset(1.1, 1.1),
-                            duration: 200.ms,
+                            child: Icon(
+                              Icons.share_rounded,
+                              color: AppTheme.textSecondary,
+                            ),
                           ),
+                        ).animate().fadeIn(delay: 100.ms).scale(
+                              begin: const Offset(0.8, 0.8),
+                              end: const Offset(1, 1),
+                              duration: 300.ms,
+                              curve: Curves.easeOutBack,
+                            ),
+                        const SizedBox(width: 12),
+                        GestureDetector(
+                          onTap: () => favController.toggleFavorite(widget.item.id),
+                          child: Container(
+                            width: 45,
+                            height: 45,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(15),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withOpacity(0.1),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              isFavorite ? Icons.favorite : Icons.favorite_border,
+                              color: isFavorite ? Colors.red : AppTheme.textSecondary,
+                            ),
+                          ).animate(target: isFavorite ? 1 : 0).scale(
+                                begin: const Offset(1, 1),
+                                end: const Offset(1.1, 1.1),
+                                duration: 200.ms,
+                              ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -123,19 +172,19 @@ class _ContentDetailScreenState extends State<ContentDetailScreen> {
                         tag: 'content_${widget.item.id}',
                         child: Container(
                           width: double.infinity,
-                          height: 250,
+                          height: imageHeight,
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius: BorderRadius.circular(isRhyme ? 40 : 30),
                             boxShadow: [
                               BoxShadow(
-                                color: accentColor.withOpacity(0.3),
-                                blurRadius: 30,
-                                offset: const Offset(0, 15),
+                                color: accentColor.withOpacity(isRhyme ? 0.4 : 0.3),
+                                blurRadius: isRhyme ? 40 : 30,
+                                offset: Offset(0, isRhyme ? 20 : 15),
                               ),
                             ],
                           ),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius: BorderRadius.circular(isRhyme ? 40 : 30),
                             child: CachedNetworkImage(
                               imageUrl: widget.item.imageUrl,
                               fit: BoxFit.cover,
