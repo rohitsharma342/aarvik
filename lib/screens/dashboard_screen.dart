@@ -1,17 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../config/theme.dart';
-import '../controllers/app_controller.dart';
-import '../controllers/favorites_controller.dart';
-import '../data/models/content_item.dart';
-import '../data/static_data.dart';
-import '../app/routes.dart';
-import '../widgets/content_card.dart';
-import '../widgets/section_header.dart';
-import '../widgets/search_bar_widget.dart';
-import '../widgets/bottom_nav_bar.dart';
-import '../widgets/category_tab.dart';
+import 'package:aarvik_app/controllers/api_integration_controller.dart';
+import 'package:aarvik_app/data/models/api_models.dart';
+import 'package:aarvik_app/data/content_cache.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -20,262 +11,264 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  final TextEditingController _searchController = TextEditingController();
-  int _bottomNavIndex = 0;
-
-  final List<ContentCategory> _categories = [
-    ContentCategory.rhymes,
-    ContentCategory.colors,
-    ContentCategory.maths,
-    ContentCategory.knowledge,
-  ];
-
+class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _categories.length, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDashboardData();
+    });
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    _searchController.dispose();
-    super.dispose();
+  Future<void> _loadDashboardData() async {
+    final controller = context.read<ApiIntegrationController>();
+    await Future.wait([
+      controller.loadTrendingRhymes(limit: 10),
+      controller.loadContent(limit: 20),
+    ]);
+    final cache = ContentCache();
+    cache.cacheTrendingRhymes(controller.trendingRhymes);
+    cache.cacheContentList(controller.content);
   }
 
   @override
   Widget build(BuildContext context) {
-    final appController = Provider.of<AppController>(context);
-    final language = appController.preferences.language;
-
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
+      appBar: AppBar(
+        title: const Text('Dashboard'),
+      ),
+      body: Consumer<ApiIntegrationController>(
+        builder: (context, controller, child) {
+          return RefreshIndicator(
+            onRefresh: _loadDashboardData,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            language == 'Hindi' ? 'नमस्ते! 👋' : 'Hello! 👋',
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                          Text(
-                            language == 'Hindi'
-                                ? 'आज क्या सीखें?'
-                                : 'What shall we learn today?',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryColor,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'A',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ).animate().fadeIn().slideX(begin: -0.1, end: 0),
-                  const SizedBox(height: 20),
-                  SearchBarWidget(
-                    controller: _searchController,
-                    hintText: language == 'Hindi'
-                        ? 'खोजें...'
-                        : 'Search rhymes, colors...',
-                    onSubmitted: (query) {
-                      if (query.isNotEmpty) {
-                        Navigator.pushNamed(
-                          context,
-                          AppRoutes.searchResults,
-                          arguments: query,
-                        );
-                      }
-                    },
-                  ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.1, end: 0),
+                  _buildTrendingSection(controller),
+                  const SizedBox(height: 16),
+                  _buildContentSection(controller),
                 ],
               ),
             ),
-            SizedBox(
-              height: 50,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: _categories.length,
-                itemBuilder: (context, index) {
-                  return CategoryTab(
-                    category: _categories[index],
-                    isSelected: _tabController.index == index,
-                    language: language,
-                    onTap: () {
-                      setState(() {
-                        _tabController.animateTo(index);
-                      });
-                    },
-                  );
-                },
-              ),
-            ).animate().fadeIn(delay: 200.ms),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: _categories.map((category) {
-                  return _buildCategoryContent(category, language);
-                }).toList(),
-              ),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: BottomNavBar(
-        currentIndex: _bottomNavIndex,
-        onTap: (index) {
-          setState(() => _bottomNavIndex = index);
-          if (index == 1) {
-            Navigator.pushNamed(context, AppRoutes.favorites);
-          } else if (index == 2) {
-            Navigator.pushNamed(context, AppRoutes.settings);
-          }
+          );
         },
       ),
     );
   }
 
-  Widget _buildCategoryContent(ContentCategory category, String language) {
-    final appController = Provider.of<AppController>(context);
-    final favController = Provider.of<FavoritesController>(context);
-
-    final categoryItems = StaticData.getByCategory(category);
-    final recentItems = appController.getRecentlyPlayedItems()
-        .where((item) => item.category == category)
-        .take(5)
-        .toList();
-    final favoriteItems = favController.getFavoriteItems()
-        .where((item) => item.category == category)
-        .take(5)
-        .toList();
-    final trendingItems = categoryItems.where((item) => item.isTrending).toList();
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (favoriteItems.isNotEmpty) ...[
-            SectionHeader(
-              title: language == 'Hindi' ? 'पसंदीदा ⭐' : 'Favorites ⭐',
-              onSeeAll: () => Navigator.pushNamed(context, AppRoutes.favorites),
-            ),
-            SizedBox(
-              height: 180,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: favoriteItems.length,
-                itemBuilder: (context, index) {
-                  return ContentCard(
-                    item: favoriteItems[index],
-                    language: language,
-                    onTap: () => _openContent(favoriteItems[index]),
-                  ).animate(delay: (index * 50).ms).fadeIn().slideX(begin: 0.1, end: 0);
-                },
-              ),
-            ),
-          ],
-          if (recentItems.isNotEmpty) ...[
-            SectionHeader(
-              title: language == 'Hindi' ? 'हाल ही में 🕐' : 'Recently Played 🕐',
-            ),
-            SizedBox(
-              height: 180,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: recentItems.length,
-                itemBuilder: (context, index) {
-                  return ContentCard(
-                    item: recentItems[index],
-                    language: language,
-                    onTap: () => _openContent(recentItems[index]),
-                  ).animate(delay: (index * 50).ms).fadeIn().slideX(begin: 0.1, end: 0);
-                },
-              ),
-            ),
-          ],
-          if (trendingItems.isNotEmpty) ...[
-            SectionHeader(
-              title: language == 'Hindi' ? 'ट्रेंडिंग 🔥' : 'Trending 🔥',
-            ),
-            SizedBox(
-              height: 180,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: trendingItems.length,
-                itemBuilder: (context, index) {
-                  return ContentCard(
-                    item: trendingItems[index],
-                    language: language,
-                    onTap: () => _openContent(trendingItems[index]),
-                  ).animate(delay: (index * 50).ms).fadeIn().slideX(begin: 0.1, end: 0);
-                },
-              ),
-            ),
-          ],
-          SectionHeader(
-            title: language == 'Hindi' ? 'सभी देखें 📚' : 'Explore All 📚',
+  Widget _buildTrendingSection(ApiIntegrationController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'Trending Rhymes',
+            style: Theme.of(context).textTheme.headlineSmall,
           ),
-          GridView.builder(
+        ),
+        if (controller.trendingRhymesState == ApiState.loading)
+          const Center(child: CircularProgressIndicator())
+        else if (controller.trendingRhymesState == ApiState.error)
+          _buildErrorWidget(
+            controller.errorMessage ?? 'Failed to load trending rhymes',
+            () => controller.loadTrendingRhymes(),
+          )
+        else if (controller.trendingRhymes.isEmpty)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Text('No trending rhymes available'),
+            ),
+          )
+        else
+          SizedBox(
+            height: 200,
+            child: ListView.builder(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: controller.trendingRhymes.length,
+              itemBuilder: (context, index) {
+                final rhyme = controller.trendingRhymes[index];
+                return _buildRhymeCard(rhyme);
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildContentSection(ApiIntegrationController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Text(
+            'Educational Content',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        ),
+        if (controller.contentState == ApiState.loading)
+          const Center(child: CircularProgressIndicator())
+        else if (controller.contentState == ApiState.error)
+          _buildErrorWidget(
+            controller.errorMessage ?? 'Failed to load content',
+            () => controller.loadContent(),
+          )
+        else if (controller.content.isEmpty)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Text('No content available'),
+            ),
+          )
+        else
+          ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              childAspectRatio: 0.85,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-            ),
-            itemCount: categoryItems.length,
+            itemCount: controller.content.length,
             itemBuilder: (context, index) {
-              return ContentCard(
-                item: categoryItems[index],
-                language: language,
-                isGridView: true,
-                onTap: () => _openContent(categoryItems[index]),
-              ).animate(delay: (index * 30).ms).fadeIn().scale(begin: const Offset(0.9, 0.9), end: const Offset(1, 1));
+              final content = controller.content[index];
+              return _buildContentCard(content);
             },
           ),
-        ],
+      ],
+    );
+  }
+
+  Widget _buildRhymeCard(RhymeModel rhyme) {
+    return Card(
+      margin: const EdgeInsets.only(right: 12),
+      child: InkWell(
+        onTap: () {
+          Navigator.pushNamed(
+            context,
+            '/rhyme-detail',
+            arguments: rhyme.id,
+          );
+        },
+        child: SizedBox(
+          width: 160,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (rhyme.thumbnailUrl != null)
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                  child: Image.network(
+                    rhyme.thumbnailUrl!,
+                    height: 100,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        height: 100,
+                        color: Colors.grey[300],
+                        child: const Icon(Icons.music_note, size: 40),
+                      );
+                    },
+                  ),
+                )
+              else
+                Container(
+                  height: 100,
+                  color: Colors.grey[300],
+                  child: const Center(child: Icon(Icons.music_note, size: 40)),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      rhyme.title,
+                      style: Theme.of(context).textTheme.titleSmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      rhyme.category,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  void _openContent(ContentItem item) {
-    Navigator.pushNamed(
-      context,
-      AppRoutes.contentDetail,
-      arguments: item,
+  Widget _buildContentCard(ContentModel content) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: content.imageUrl.isNotEmpty
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Image.network(
+                  content.imageUrl,
+                  width: 56,
+                  height: 56,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 56,
+                      height: 56,
+                      color: Colors.grey[300],
+                      child: const Icon(Icons.image),
+                    );
+                  },
+                ),
+              )
+            : Container(
+                width: 56,
+                height: 56,
+                color: Colors.grey[300],
+                child: const Icon(Icons.image),
+              ),
+        title: Text(content.title),
+        subtitle: Text(content.category),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {
+          Navigator.pushNamed(
+            context,
+            '/content-detail',
+            arguments: content.id,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildErrorWidget(String message, VoidCallback onRetry) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.red),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              onPressed: onRetry,
+              child: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,11 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../config/theme.dart';
-import '../controllers/app_controller.dart';
-import '../controllers/favorites_controller.dart';
-import '../app/routes.dart';
-import '../utils/constants.dart';
+import 'package:aarvik_app/controllers/api_integration_controller.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -15,424 +10,155 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  late TextEditingController _timeLimitController;
+  String _selectedLanguage = 'en';
+  int _dailyMinutes = 60;
+  int _sessionMinutes = 30;
+  bool _isLoading = false;
+
+  final List<Map<String, String>> _languages = [
+    {'code': 'en', 'name': 'English'},
+    {'code': 'hi', 'name': 'Hindi'},
+    {'code': 'ta', 'name': 'Tamil'},
+    {'code': 'te', 'name': 'Telugu'},
+  ];
 
   @override
   void initState() {
     super.initState();
-    final appController = Provider.of<AppController>(context, listen: false);
-    _timeLimitController = TextEditingController(
-      text: appController.preferences.usageTimeLimit.toString(),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadUserSettings();
+    });
   }
 
-  @override
-  void dispose() {
-    _timeLimitController.dispose();
-    super.dispose();
+  void _loadUserSettings() {
+    final controller = context.read<ApiIntegrationController>();
+    final user = controller.currentUser;
+    if (user != null) {
+      setState(() {
+        _selectedLanguage = user.preferences?.language ?? 'en';
+        _dailyMinutes = user.usageLimits?.dailyMinutes ?? 60;
+        _sessionMinutes = user.usageLimits?.sessionMinutes ?? 30;
+      });
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    setState(() => _isLoading = true);
+
+    final controller = context.read<ApiIntegrationController>();
+    await controller.updateUserPreferences(
+      language: _selectedLanguage,
+      dailyMinutes: _dailyMinutes,
+      sessionMinutes: _sessionMinutes,
+    );
+
+    if (mounted) {
+      setState(() => _isLoading = false);
+
+      if (controller.userState == ApiState.error) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(controller.errorMessage ?? 'Failed to save settings'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Settings saved successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final appController = Provider.of<AppController>(context);
-    final language = appController.preferences.language;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          language == 'Hindi' ? 'सेटिंग्स ⚙️' : 'Settings ⚙️',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
+        title: const Text('Settings'),
+      ),
+      body: Consumer<ApiIntegrationController>(
+        builder: (context, controller, child) {
+          if (controller.userState == ApiState.loading && !_isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Language',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: _selectedLanguage,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                  ),
+                  items: _languages.map((lang) {
+                    return DropdownMenuItem<String>(
+                      value: lang['code'],
+                      child: Text(lang['name']!),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setState(() => _selectedLanguage = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Usage Limits',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 16),
+                Text('Daily limit: $_dailyMinutes minutes'),
+                Slider(
+                  value: _dailyMinutes.toDouble(),
+                  min: 15,
+                  max: 180,
+                  divisions: 11,
+                  label: '$_dailyMinutes min',
+                  onChanged: (value) {
+                    setState(() => _dailyMinutes = value.toInt());
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text('Session limit: $_sessionMinutes minutes'),
+                Slider(
+                  value: _sessionMinutes.toDouble(),
+                  min: 10,
+                  max: 60,
+                  divisions: 10,
+                  label: '$_sessionMinutes min',
+                  onChanged: (value) {
+                    setState(() => _sessionMinutes = value.toInt());
+                  },
+                ),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _isLoading ? null : _saveSettings,
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save Settings'),
+                  ),
                 ),
               ],
             ),
-            child: const Icon(Icons.arrow_back_rounded),
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSectionTitle(
-              context,
-              language == 'Hindi' ? 'भाषा' : 'Language',
-              '🌍',
-            ).animate().fadeIn().slideX(begin: -0.1, end: 0),
-            const SizedBox(height: 12),
-            _buildLanguageSelector(context, appController)
-                .animate(delay: 100.ms)
-                .fadeIn()
-                .slideY(begin: 0.1, end: 0),
-            const SizedBox(height: 30),
-            _buildSectionTitle(
-              context,
-              language == 'Hindi' ? 'उपयोग समय सीमा' : 'Usage Time Limit',
-              '⏰',
-            ).animate(delay: 200.ms).fadeIn().slideX(begin: -0.1, end: 0),
-            const SizedBox(height: 12),
-            _buildTimeLimitInput(context, appController, language)
-                .animate(delay: 300.ms)
-                .fadeIn()
-                .slideY(begin: 0.1, end: 0),
-            const SizedBox(height: 30),
-            _buildSectionTitle(
-              context,
-              language == 'Hindi' ? 'डेटा प्रबंधन' : 'Data Management',
-              '📊',
-            ).animate(delay: 400.ms).fadeIn().slideX(begin: -0.1, end: 0),
-            const SizedBox(height: 12),
-            _buildResetButton(context, appController, language)
-                .animate(delay: 500.ms)
-                .fadeIn()
-                .slideY(begin: 0.1, end: 0),
-            const SizedBox(height: 40),
-            _buildAppInfo(context, language)
-                .animate(delay: 600.ms)
-                .fadeIn(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(BuildContext context, String title, String emoji) {
-    return Row(
-      children: [
-        Text(
-          emoji,
-          style: const TextStyle(fontSize: 24),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.headlineMedium,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildLanguageSelector(
-    BuildContext context,
-    AppController appController,
-  ) {
-    return Row(
-      children: AppConstants.languages.map((lang) {
-        final isSelected = appController.preferences.language == lang;
-        return Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(
-              right: lang == 'English' ? 8 : 0,
-              left: lang == 'Hindi' ? 8 : 0,
-            ),
-            child: GestureDetector(
-              onTap: () => appController.updateLanguage(lang),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppTheme.primaryColor : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppTheme.primaryColor
-                        : Colors.grey.shade300,
-                    width: 2,
-                  ),
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: AppTheme.primaryColor.withOpacity(0.3),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ]
-                      : [],
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      lang == 'English' ? '🇬🇧' : '🇮🇳',
-                      style: const TextStyle(fontSize: 24),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      lang,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? Colors.white : AppTheme.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildTimeLimitInput(
-    BuildContext context,
-    AppController appController,
-    String language,
-  ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            language == 'Hindi'
-                ? 'दैनिक उपयोग सीमा (मिनट)'
-                : 'Daily usage limit (minutes)',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _timeLimitController,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    hintText: language == 'Hindi' ? 'मिनट' : 'Minutes',
-                    prefixIcon: const Icon(
-                      Icons.timer_outlined,
-                      color: AppTheme.primaryColor,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () {
-                  final value = int.tryParse(_timeLimitController.text);
-                  if (value != null && value > 0) {
-                    appController.updateUsageTimeLimit(value);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          language == 'Hindi' ? 'सहेजा गया!' : 'Saved!',
-                        ),
-                        backgroundColor: AppTheme.primaryColor,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    );
-                  } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          language == 'Hindi'
-                              ? 'कृपया एक मान्य संख्या दर्ज करें'
-                              : 'Please enter a valid number',
-                        ),
-                        backgroundColor: Colors.red,
-                        behavior: SnackBarBehavior.floating,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    );
-                  }
-                },
-                child: Text(language == 'Hindi' ? 'सहेजें' : 'Save'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildResetButton(
-    BuildContext context,
-    AppController appController,
-    String language,
-  ) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.08),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            language == 'Hindi'
-                ? 'सभी डेटा रीसेट करें'
-                : 'Reset All Data',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            language == 'Hindi'
-                ? 'यह पसंदीदा, हाल ही में चलाए गए और सेटिंग्स को साफ़ कर देगा'
-                : 'This will clear favorites, recently played, and settings',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => _showResetDialog(context, appController, language),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade400,
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.refresh_rounded),
-                  const SizedBox(width: 8),
-                  Text(language == 'Hindi' ? 'रीसेट करें' : 'Reset Data'),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showResetDialog(
-    BuildContext context,
-    AppController appController,
-    String language,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: Row(
-          children: [
-            const Icon(Icons.warning_rounded, color: Colors.orange),
-            const SizedBox(width: 10),
-            Text(
-              language == 'Hindi' ? 'चेतावनी' : 'Warning',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-        content: Text(
-          language == 'Hindi'
-              ? 'क्या आप वाकई सभी डेटा रीसेट करना चाहते हैं? यह क्रिया पूर्ववत नहीं की जा सकती।'
-              : 'Are you sure you want to reset all data? This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(language == 'Hindi' ? 'रद्द करें' : 'Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final favController =
-                  Provider.of<FavoritesController>(context, listen: false);
-              await appController.resetData();
-              await favController.clearFavorites();
-              if (!context.mounted) return;
-              Navigator.pop(context);
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                AppRoutes.onboarding,
-                (route) => false,
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
-            child: Text(language == 'Hindi' ? 'रीसेट करें' : 'Reset'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAppInfo(BuildContext context, String language) {
-    return Center(
-      child: Column(
-        children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Center(
-              child: Text(
-                'A',
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            AppConstants.appName,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: AppTheme.primaryColor,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Version 1.0.0',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            AppConstants.tagline,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppTheme.textSecondary.withOpacity(0.7),
-                ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

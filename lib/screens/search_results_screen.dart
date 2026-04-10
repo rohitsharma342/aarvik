@@ -1,244 +1,402 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../config/theme.dart';
-import '../controllers/app_controller.dart';
-import '../data/models/content_item.dart';
-import '../data/static_data.dart';
-import '../app/routes.dart';
-import '../utils/constants.dart';
-import '../widgets/content_card.dart';
-import '../widgets/search_bar_widget.dart';
+import 'package:aarvik_app/controllers/api_integration_controller.dart';
+import 'package:aarvik_app/data/models/api_models.dart';
+import 'package:aarvik_app/data/content_cache.dart';
 
 class SearchResultsScreen extends StatefulWidget {
-  final String query;
+  final String? initialQuery;
+  final String? category;
+  final String? contentType;
 
-  const SearchResultsScreen({super.key, required this.query});
+  const SearchResultsScreen({
+    super.key,
+    this.initialQuery,
+    this.category,
+    this.contentType,
+  });
 
   @override
   State<SearchResultsScreen> createState() => _SearchResultsScreenState();
 }
 
-class _SearchResultsScreenState extends State<SearchResultsScreen> {
-  late TextEditingController _searchController;
-  late String _currentQuery;
-  ContentCategory? _selectedCategory;
+class _SearchResultsScreenState extends State<SearchResultsScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  String? _selectedCategory;
+  String? _selectedLanguage;
+  String? _selectedAgeGroup;
 
   @override
   void initState() {
     super.initState();
-    _currentQuery = widget.query;
-    _searchController = TextEditingController(text: widget.query);
+    _tabController = TabController(length: 2, vsync: this);
+    _searchQuery = widget.initialQuery ?? '';
+    _searchController.text = _searchQuery;
+    _selectedCategory = widget.category;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _performSearch();
+    });
   }
 
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
+  Future<void> _performSearch() async {
+    final controller = context.read<ApiIntegrationController>();
+    final cache = ContentCache();
+
+    await Future.wait([
+      controller.loadRhymes(
+        search: _searchQuery.isNotEmpty ? _searchQuery : null,
+        category: _selectedCategory,
+        language: _selectedLanguage,
+        ageGroup: _selectedAgeGroup,
+      ),
+      controller.loadContent(
+        search: _searchQuery.isNotEmpty ? _searchQuery : null,
+        category: _selectedCategory,
+        language: _selectedLanguage,
+        ageGroup: _selectedAgeGroup,
+      ),
+    ]);
+
+    cache.cacheRhymes(controller.rhymes);
+    cache.cacheContentList(controller.content);
   }
 
-  List<ContentItem> get _filteredResults {
-    List<ContentItem> results = StaticData.search(_currentQuery);
-    if (_selectedCategory != null) {
-      results = results
-          .where((item) => item.category == _selectedCategory)
-          .toList();
-    }
-    return results;
+  void _onSearchSubmitted(String query) {
+    setState(() => _searchQuery = query);
+    _performSearch();
   }
 
   @override
   Widget build(BuildContext context) {
-    final appController = Provider.of<AppController>(context);
-    final language = appController.preferences.language;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          language == 'Hindi' ? 'खोज परिणाम' : 'Search Results',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.arrow_back_rounded),
+        title: TextField(
+          controller: _searchController,
+          decoration: const InputDecoration(
+            hintText: 'Search...',
+            border: InputBorder.none,
           ),
+          onSubmitted: _onSearchSubmitted,
         ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                SearchBarWidget(
-                  controller: _searchController,
-                  hintText: language == 'Hindi' ? 'खोजें...' : 'Search...',
-                  onSubmitted: (query) {
-                    setState(() => _currentQuery = query);
-                  },
-                  onChanged: (query) {
-                    setState(() => _currentQuery = query);
-                  },
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: 40,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      _buildFilterChip(
-                        language == 'Hindi' ? 'सभी' : 'All',
-                        null,
-                        AppTheme.primaryColor,
-                      ),
-                      _buildFilterChip(
-                        language == 'Hindi' ? 'कविताएं' : 'Rhymes',
-                        ContentCategory.rhymes,
-                        AppTheme.accentPink,
-                      ),
-                      _buildFilterChip(
-                        language == 'Hindi' ? 'रंग' : 'Colors',
-                        ContentCategory.colors,
-                        AppTheme.accentBlue,
-                      ),
-                      _buildFilterChip(
-                        language == 'Hindi' ? 'गणित' : 'Maths',
-                        ContentCategory.maths,
-                        AppTheme.accentYellow,
-                      ),
-                      _buildFilterChip(
-                        language == 'Hindi' ? 'ज्ञान' : 'Knowledge',
-                        ContentCategory.knowledge,
-                        AppTheme.accentPurple,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.filter_list),
+            onPressed: _showFilterDialog,
           ),
-          Expanded(
-            child: _filteredResults.isEmpty
-                ? _buildEmptyState(context, language)
-                : _buildResultsList(context, language),
+          IconButton(
+            icon: const Icon(Icons.search),
+            onPressed: () => _onSearchSubmitted(_searchController.text),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(
-    String label,
-    ContentCategory? category,
-    Color color,
-  ) {
-    final isSelected = _selectedCategory == category;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedCategory = category),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? color : color.withOpacity(0.1),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: color,
-              width: isSelected ? 2 : 1,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.white : color,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Rhymes'),
+            Tab(text: 'Content'),
+          ],
         ),
       ),
+      body: Consumer<ApiIntegrationController>(
+        builder: (context, controller, child) {
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              _buildRhymesTab(controller),
+              _buildContentTab(controller),
+            ],
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, String language) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: AppTheme.accentBlue.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Text(
-                '🔍',
-                style: TextStyle(fontSize: 50),
+  Widget _buildRhymesTab(ApiIntegrationController controller) {
+    if (controller.rhymesState == ApiState.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (controller.rhymesState == ApiState.error) {
+      return _buildErrorWidget(
+        controller.errorMessage ?? 'Failed to search rhymes',
+        _performSearch,
+      );
+    }
+
+    if (controller.rhymes.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('No rhymes found'),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _performSearch,
+      child: ListView.builder(
+        itemCount: controller.rhymes.length,
+        itemBuilder: (context, index) {
+          final rhyme = controller.rhymes[index];
+          return _buildRhymeListItem(rhyme, controller);
+        },
+      ),
+    );
+  }
+
+  Widget _buildContentTab(ApiIntegrationController controller) {
+    if (controller.contentState == ApiState.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (controller.contentState == ApiState.error) {
+      return _buildErrorWidget(
+        controller.errorMessage ?? 'Failed to search content',
+        _performSearch,
+      );
+    }
+
+    if (controller.content.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.search_off, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('No content found'),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _performSearch,
+      child: ListView.builder(
+        itemCount: controller.content.length,
+        itemBuilder: (context, index) {
+          final content = controller.content[index];
+          return _buildContentListItem(content, controller);
+        },
+      ),
+    );
+  }
+
+  Widget _buildRhymeListItem(RhymeModel rhyme, ApiIntegrationController controller) {
+    final isFavorite = controller.isFavorite(rhyme.id, 'rhyme');
+
+    return ListTile(
+      leading: rhyme.thumbnailUrl != null
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                rhyme.thumbnailUrl!,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    width: 56,
+                    height: 56,
+                    color: Colors.grey[300],
+                    child: const Icon(Icons.music_note),
+                  );
+                },
               ),
+            )
+          : Container(
+              width: 56,
+              height: 56,
+              color: Colors.grey[300],
+              child: const Icon(Icons.music_note),
             ),
-          ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
-          const SizedBox(height: 24),
-          Text(
-            language == 'Hindi' ? 'कोई परिणाम नहीं' : 'No Results Found',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ).animate().fadeIn(delay: 200.ms),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Text(
-              language == 'Hindi'
-                  ? AppConstants.noResultsMessageHindi
-                  : AppConstants.noResultsMessage,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ).animate().fadeIn(delay: 300.ms),
-        ],
+      title: Text(rhyme.title),
+      subtitle: Text('${rhyme.category} • ${rhyme.language}'),
+      trailing: IconButton(
+        icon: Icon(
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          color: isFavorite ? Colors.red : null,
+        ),
+        onPressed: () {
+          if (isFavorite) {
+            controller.removeFavorite(itemId: rhyme.id, itemType: 'rhyme');
+          } else {
+            controller.addFavorite(itemId: rhyme.id, itemType: 'rhyme');
+          }
+        },
       ),
-    );
-  }
-
-  Widget _buildResultsList(BuildContext context, String language) {
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 0.85,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-      ),
-      itemCount: _filteredResults.length,
-      itemBuilder: (context, index) {
-        final item = _filteredResults[index];
-        return ContentCard(
-          item: item,
-          language: language,
-          isGridView: true,
-          onTap: () => Navigator.pushNamed(
-            context,
-            AppRoutes.contentDetail,
-            arguments: item,
-          ),
-        ).animate(delay: (index * 30).ms).fadeIn().scale(
-              begin: const Offset(0.9, 0.9),
-              end: const Offset(1, 1),
-            );
+      onTap: () {
+        Navigator.pushNamed(
+          context,
+          '/rhyme-detail',
+          arguments: rhyme.id,
+        );
       },
     );
+  }
+
+  Widget _buildContentListItem(ContentModel content, ApiIntegrationController controller) {
+    final isFavorite = controller.isFavorite(content.id, 'content');
+
+    return ListTile(
+      leading: content.imageUrl.isNotEmpty
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                content.imageUrl,
+                width: 56,
+                height: 56,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    width: 56,
+                    height: 56,
+                    color: Colors.grey[300],
+                    child: const Icon(Icons.image),
+                  );
+                },
+              ),
+            )
+          : Container(
+              width: 56,
+              height: 56,
+              color: Colors.grey[300],
+              child: const Icon(Icons.image),
+            ),
+      title: Text(content.title),
+      subtitle: Text('${content.category} • ${content.language}'),
+      trailing: IconButton(
+        icon: Icon(
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          color: isFavorite ? Colors.red : null,
+        ),
+        onPressed: () {
+          if (isFavorite) {
+            controller.removeFavorite(itemId: content.id, itemType: 'content');
+          } else {
+            controller.addFavorite(itemId: content.id, itemType: 'content');
+          }
+        },
+      ),
+      onTap: () {
+        Navigator.pushNamed(
+          context,
+          '/content-detail',
+          arguments: content.id,
+        );
+      },
+    );
+  }
+
+  Widget _buildErrorWidget(String message, VoidCallback onRetry) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 48, color: Colors.red),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.red),
+          ),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: onRetry,
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFilterDialog() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        String? tempCategory = _selectedCategory;
+        String? tempLanguage = _selectedLanguage;
+        String? tempAgeGroup = _selectedAgeGroup;
+
+        return AlertDialog(
+          title: const Text('Filters'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: tempCategory,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: const [
+                    DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: 'colors', child: Text('Colors')),
+                    DropdownMenuItem(value: 'shapes', child: Text('Shapes')),
+                    DropdownMenuItem(value: 'animals', child: Text('Animals')),
+                    DropdownMenuItem(value: 'maths', child: Text('Maths')),
+                  ],
+                  onChanged: (value) => tempCategory = value,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: tempLanguage,
+                  decoration: const InputDecoration(labelText: 'Language'),
+                  items: const [
+                    DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: 'en', child: Text('English')),
+                    DropdownMenuItem(value: 'hi', child: Text('Hindi')),
+                    DropdownMenuItem(value: 'ta', child: Text('Tamil')),
+                    DropdownMenuItem(value: 'te', child: Text('Telugu')),
+                  ],
+                  onChanged: (value) => tempLanguage = value,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: tempAgeGroup,
+                  decoration: const InputDecoration(labelText: 'Age Group'),
+                  items: const [
+                    DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: '0-2', child: Text('0-2 years')),
+                    DropdownMenuItem(value: '2-4', child: Text('2-4 years')),
+                    DropdownMenuItem(value: '4-6', child: Text('4-6 years')),
+                  ],
+                  onChanged: (value) => tempAgeGroup = value,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                setState(() {
+                  _selectedCategory = tempCategory;
+                  _selectedLanguage = tempLanguage;
+                  _selectedAgeGroup = tempAgeGroup;
+                });
+                Navigator.pop(context);
+                _performSearch();
+              },
+              child: const Text('Apply'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _searchController.dispose();
+    super.dispose();
   }
 }
