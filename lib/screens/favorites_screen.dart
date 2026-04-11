@@ -1,187 +1,84 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../config/theme.dart';
-import '../controllers/app_controller.dart';
-import '../controllers/favorites_controller.dart';
-import '../data/models/content_item.dart';
-import '../app/routes.dart';
-import '../utils/constants.dart';
-import '../widgets/content_card.dart';
+import 'package:aarvik_app/providers/favorites_provider.dart';
+import 'package:aarvik_app/widgets/content_card.dart';
+import 'package:aarvik_app/widgets/loading_widget.dart';
+import 'package:aarvik_app/widgets/error_widget.dart';
+import 'package:aarvik_app/widgets/empty_state_widget.dart';
 
-class FavoritesScreen extends StatelessWidget {
+class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final appController = Provider.of<AppController>(context);
-    final favController = Provider.of<FavoritesController>(context);
-    final language = appController.preferences.language;
-    final favoriteItems = favController.getFavoriteItems();
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
 
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _loadFavorites();
+  }
+
+  Future<void> _loadFavorites() async {
+    await context.read<FavoritesProvider>().fetchFavorites();
+  }
+
+  void _navigateToContentDetail(String contentId) {
+    Navigator.pushNamed(context, '/content-detail', arguments: contentId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          language == 'Hindi' ? 'पसंदीदा ⭐' : 'My Favorites ⭐',
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.1),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: const Icon(Icons.arrow_back_rounded),
-          ),
-        ),
+        title: const Text('Favorites'),
       ),
-      body: favoriteItems.isEmpty
-          ? _buildEmptyState(context, language)
-          : _buildFavoritesList(context, favoriteItems, language, favController),
-    );
-  }
+      body: Consumer<FavoritesProvider>(
+        builder: (context, favoritesProvider, child) {
+          if (favoritesProvider.state == FavoritesLoadingState.loading &&
+              favoritesProvider.favoriteContent.isEmpty) {
+            return const LoadingWidget(message: 'Loading favorites...');
+          }
 
-  Widget _buildEmptyState(BuildContext context, String language) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 150,
-            height: 150,
-            decoration: BoxDecoration(
-              color: AppTheme.accentYellow.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Center(
-              child: Text(
-                '⭐',
-                style: TextStyle(fontSize: 60),
-              ),
-            ),
-          ).animate().scale(duration: 600.ms, curve: Curves.elasticOut),
-          const SizedBox(height: 24),
-          Text(
-            language == 'Hindi' ? 'कोई पसंदीदा नहीं!' : 'No Favorites Yet!',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ).animate().fadeIn(delay: 200.ms),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 40),
-            child: Text(
-              language == 'Hindi'
-                  ? AppConstants.noFavoritesMessageHindi
-                  : AppConstants.noFavoritesMessage,
-              style: Theme.of(context).textTheme.bodyMedium,
-              textAlign: TextAlign.center,
-            ),
-          ).animate().fadeIn(delay: 300.ms),
-          const SizedBox(height: 30),
-          ElevatedButton(
-            onPressed: () => Navigator.pushReplacementNamed(
-              context,
-              AppRoutes.dashboard,
-            ),
-            child: Text(
-              language == 'Hindi' ? 'एक्सप्लोर करें' : 'Start Exploring',
-            ),
-          ).animate().fadeIn(delay: 400.ms).slideY(begin: 0.2, end: 0),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFavoritesList(
-    BuildContext context,
-    List<ContentItem> items,
-    String language,
-    FavoritesController favController,
-  ) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return Dismissible(
-          key: Key(item.id),
-          direction: DismissDirection.endToStart,
-          confirmDismiss: (direction) async {
-            return await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                title: Text(
-                  language == 'Hindi' ? 'हटाएं?' : 'Remove?',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                content: Text(
-                  language == 'Hindi'
-                      ? 'क्या आप इसे पसंदीदा से हटाना चाहते हैं?'
-                      : 'Do you want to remove this from favorites?',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: Text(
-                      language == 'Hindi' ? 'नहीं' : 'Cancel',
-                    ),
-                  ),
-                  ElevatedButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                    ),
-                    child: Text(
-                      language == 'Hindi' ? 'हटाएं' : 'Remove',
-                    ),
-                  ),
-                ],
-              ),
+          if (favoritesProvider.state == FavoritesLoadingState.error &&
+              favoritesProvider.favoriteContent.isEmpty) {
+            return ApiErrorWidget(
+              message: favoritesProvider.errorMessage ?? 'Failed to load favorites',
+              onRetry: _loadFavorites,
             );
-          },
-          onDismissed: (direction) {
-            favController.removeFavorite(item.id);
-          },
-          background: Container(
-            margin: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.red.shade400,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 20),
-            child: const Icon(
-              Icons.delete_rounded,
-              color: Colors.white,
-              size: 30,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: ContentCard(
-              item: item,
-              language: language,
-              isListView: true,
-              onTap: () => Navigator.pushNamed(
-                context,
-                AppRoutes.contentDetail,
-                arguments: item,
+          }
+
+          if (favoritesProvider.favoriteContent.isEmpty) {
+            return const EmptyStateWidget(
+              title: 'No favorites yet',
+              subtitle: 'Tap the heart icon on any content to add it to your favorites',
+              icon: Icons.favorite_border,
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _loadFavorites,
+            child: GridView.builder(
+              padding: const EdgeInsets.all(16.0),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 0.75,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
               ),
+              itemCount: favoritesProvider.favoriteContent.length,
+              itemBuilder: (context, index) {
+                final content = favoritesProvider.favoriteContent[index];
+                return ContentCard(
+                  content: content,
+                  onTap: () => _navigateToContentDetail(content.id),
+                );
+              },
             ),
-          ).animate(delay: (index * 50).ms).fadeIn().slideX(begin: 0.1, end: 0),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

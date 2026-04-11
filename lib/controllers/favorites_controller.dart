@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../data/models/content_item.dart';
-import '../data/static_data.dart';
 import '../utils/storage_helper.dart';
 
 class FavoritesController extends ChangeNotifier {
   List<String> _favoriteIds = [];
+  List<ContentItem> _favoriteItems = [];
   bool _isLoading = true;
 
   List<String> get favoriteIds => _favoriteIds;
@@ -44,18 +44,18 @@ class FavoritesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setFavoriteItems(List<ContentItem> items) {
+    _favoriteItems = items;
+    notifyListeners();
+  }
+
   List<ContentItem> getFavoriteItems() {
-    return _favoriteIds
-        .map((id) => StaticData.allContent.firstWhere(
-              (item) => item.id == id,
-              orElse: () => StaticData.allContent.first,
-            ))
-        .where((item) => StaticData.allContent.any((i) => i.id == item.id))
-        .toList();
+    return _favoriteItems;
   }
 
   Future<void> clearFavorites() async {
     _favoriteIds = [];
+    _favoriteItems = [];
     await StorageHelper.saveFavorites(_favoriteIds);
     notifyListeners();
   }

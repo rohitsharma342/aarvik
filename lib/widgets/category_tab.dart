@@ -20,7 +20,7 @@ class CategoryTab extends StatelessWidget {
   Color get _categoryColor {
     switch (category) {
       case ContentCategory.rhymes:
-        return AppTheme.accentPink;
+        return AppTheme.accentBlue;
       case ContentCategory.colors:
         return AppTheme.accentBlue;
       case ContentCategory.maths:
@@ -59,7 +59,7 @@ class CategoryTab extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 4),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? _categoryColor : _categoryColor.withOpacity(0.1),
+          color: isSelected ? _categoryColor : _categoryColor.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(25),
           border: Border.all(
             color: _categoryColor,
@@ -68,7 +68,7 @@ class CategoryTab extends StatelessWidget {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: _categoryColor.withOpacity(0.3),
+                    color: _categoryColor.withValues(alpha: 0.3),
                     blurRadius: 8,
                     offset: const Offset(0, 3),
                   ),

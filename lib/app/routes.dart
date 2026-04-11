@@ -6,7 +6,6 @@ import '../screens/content_detail_screen.dart';
 import '../screens/favorites_screen.dart';
 import '../screens/settings_screen.dart';
 import '../screens/search_results_screen.dart';
-import '../data/models/content_item.dart';
 
 class AppRoutes {
   static const String splash = '/';
@@ -16,6 +15,7 @@ class AppRoutes {
   static const String favorites = '/favorites';
   static const String settings = '/settings';
   static const String searchResults = '/search-results';
+  static const String search = '/search';
 
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -26,18 +26,18 @@ class AppRoutes {
       case dashboard:
         return MaterialPageRoute(builder: (_) => const DashboardScreen());
       case contentDetail:
-        final item = settings.arguments as ContentItem;
+        final contentId = settings.arguments as String;
         return MaterialPageRoute(
-          builder: (_) => ContentDetailScreen(item: item),
+          builder: (_) => ContentDetailScreen(contentId: contentId),
         );
       case favorites:
         return MaterialPageRoute(builder: (_) => const FavoritesScreen());
       case AppRoutes.settings:
         return MaterialPageRoute(builder: (_) => const SettingsScreen());
       case searchResults:
-        final query = settings.arguments as String;
+      case search:
         return MaterialPageRoute(
-          builder: (_) => SearchResultsScreen(query: query),
+          builder: (_) => const SearchResultsScreen(),
         );
       default:
         return MaterialPageRoute(

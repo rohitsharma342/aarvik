@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import '../data/models/user_preferences.dart';
 import '../data/models/content_item.dart';
-import '../data/static_data.dart';
 import '../utils/storage_helper.dart';
 
 class AppController extends ChangeNotifier {
   UserPreferences _preferences = UserPreferences();
   List<String> _recentlyPlayed = [];
+  List<ContentItem> _recentlyPlayedItems = [];
   int _selectedTabIndex = 0;
   String _searchQuery = '';
   bool _isLoading = true;
@@ -76,19 +76,19 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setRecentlyPlayedItems(List<ContentItem> items) {
+    _recentlyPlayedItems = items;
+    notifyListeners();
+  }
+
   List<ContentItem> getRecentlyPlayedItems() {
-    return _recentlyPlayed
-        .map((id) => StaticData.allContent.firstWhere(
-              (item) => item.id == id,
-              orElse: () => StaticData.allContent.first,
-            ))
-        .where((item) => StaticData.allContent.any((i) => i.id == item.id))
-        .toList();
+    return _recentlyPlayedItems;
   }
 
   Future<void> resetData() async {
     _preferences = UserPreferences();
     _recentlyPlayed = [];
+    _recentlyPlayedItems = [];
     await StorageHelper.clearAll();
     notifyListeners();
   }

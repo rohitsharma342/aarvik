@@ -44,9 +44,9 @@ class _SplashScreenState extends State<SplashScreen> {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              AppTheme.primaryColor.withOpacity(0.1),
+              AppTheme.primaryColor.withValues(alpha: 0.1),
               AppTheme.backgroundColor,
-              AppTheme.accentYellow.withOpacity(0.1),
+              AppTheme.accentYellow.withValues(alpha: 0.1),
             ],
           ),
         ),
@@ -60,7 +60,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 height: 200,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppTheme.primaryColor.withOpacity(0.1),
+                  color: AppTheme.primaryColor.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -72,7 +72,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 height: 250,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppTheme.accentPink.withOpacity(0.1),
+                  color: AppTheme.accentBlue.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -84,7 +84,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 height: 100,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: AppTheme.accentBlue.withOpacity(0.1),
+                  color: AppTheme.accentBlue.withValues(alpha: 0.1),
                 ),
               ),
             ),
@@ -100,7 +100,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       borderRadius: BorderRadius.circular(40),
                       boxShadow: [
                         BoxShadow(
-                          color: AppTheme.primaryColor.withOpacity(0.4),
+                          color: AppTheme.primaryColor.withValues(alpha: 0.4),
                           blurRadius: 30,
                           offset: const Offset(0, 15),
                         ),
@@ -125,7 +125,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       .then()
                       .shimmer(
                         duration: 1500.ms,
-                        color: Colors.white.withOpacity(0.3),
+                        color: Colors.white.withValues(alpha: 0.3),
                       ),
                   const SizedBox(height: 30),
                   Text(
@@ -150,7 +150,7 @@ class _SplashScreenState extends State<SplashScreen> {
                       .fadeIn(delay: 600.ms, duration: 600.ms)
                       .slideY(begin: 0.3, end: 0),
                   const SizedBox(height: 60),
-                  SizedBox(
+                  const SizedBox(
                     width: 50,
                     height: 50,
                     child: CircularProgressIndicator(
@@ -166,7 +166,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   Text(
                     AppConstants.tagline,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: AppTheme.textSecondary.withOpacity(0.7),
+                          color: AppTheme.textSecondary.withValues(alpha: 0.7),
                           letterSpacing: 1,
                         ),
                   )

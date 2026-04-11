@@ -35,7 +35,7 @@ class AudioPlayerWidget extends StatelessWidget {
             borderRadius: BorderRadius.circular(30),
             boxShadow: [
               BoxShadow(
-                color: accentColor.withOpacity(0.2),
+                color: accentColor.withValues(alpha: 0.2),
                 blurRadius: 25,
                 offset: const Offset(0, 10),
               ),
@@ -47,7 +47,7 @@ class AudioPlayerWidget extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.1),
+                    color: Colors.red.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Row(
@@ -76,9 +76,9 @@ class AudioPlayerWidget extends StatelessWidget {
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     activeTrackColor: accentColor,
-                    inactiveTrackColor: accentColor.withOpacity(0.2),
+                    inactiveTrackColor: accentColor.withValues(alpha: 0.2),
                     thumbColor: accentColor,
-                    overlayColor: accentColor.withOpacity(0.2),
+                    overlayColor: accentColor.withValues(alpha: 0.2),
                     trackHeight: 6,
                     thumbShape: const RoundSliderThumbShape(
                       enabledThumbRadius: 8,
@@ -103,14 +103,14 @@ class AudioPlayerWidget extends StatelessWidget {
                     children: [
                       Text(
                         _formatDuration(audioController.position),
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: AppTheme.textSecondary,
                           fontSize: 12,
                         ),
                       ),
                       Text(
                         _formatDuration(audioController.duration),
-                        style: TextStyle(
+                        style: const TextStyle(
                           color: AppTheme.textSecondary,
                           fontSize: 12,
                         ),
@@ -126,7 +126,7 @@ class AudioPlayerWidget extends StatelessWidget {
                   _buildControlButton(
                     icon: Icons.replay_10_rounded,
                     size: 50,
-                    color: accentColor.withOpacity(0.2),
+                    color: accentColor.withValues(alpha: 0.2),
                     iconColor: accentColor,
                     onTap: () {
                       if (isCurrentContent) {
@@ -169,7 +169,7 @@ class AudioPlayerWidget extends StatelessWidget {
                   _buildControlButton(
                     icon: Icons.forward_10_rounded,
                     size: 50,
-                    color: accentColor.withOpacity(0.2),
+                    color: accentColor.withValues(alpha: 0.2),
                     iconColor: accentColor,
                     onTap: () {
                       if (isCurrentContent) {
@@ -238,7 +238,7 @@ class AudioPlayerWidget extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: color.withOpacity(0.4),
+              color: color.withValues(alpha: 0.4),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -278,7 +278,7 @@ class AudioPlayerWidget extends StatelessWidget {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.1),
+              color: color.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(

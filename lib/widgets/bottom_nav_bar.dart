@@ -18,7 +18,7 @@ class BottomNavBar extends StatelessWidget {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 20,
             offset: const Offset(0, -5),
           ),
@@ -40,7 +40,7 @@ class BottomNavBar extends StatelessWidget {
                 icon: Icons.favorite_rounded,
                 label: 'Favorites',
                 index: 1,
-                color: AppTheme.accentPink,
+                color: AppTheme.accentBlue,
               ),
               _buildNavItem(
                 icon: Icons.settings_rounded,
@@ -71,7 +71,7 @@ class BottomNavBar extends StatelessWidget {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? color.withOpacity(0.15) : Colors.transparent,
+          color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
